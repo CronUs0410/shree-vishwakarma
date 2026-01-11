@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ShoppingCart, User, Menu, X, ChevronDown, Package, Settings, LogOut, UserCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import AuthButton from "@/components/ui/AuthButton";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -86,7 +87,14 @@ const Header = ({ authState = "guest", cartItemCount = 0 }: HeaderProps) => {
             </Button>
           </Link>
 
-          {/* Profile Dropdown */}
+          {/* Auth Buttons for Guest / Profile Dropdown for Users */}
+          {authState === "guest" ? (
+            <div className="hidden items-center gap-2 sm:flex">
+              <AuthButton variant="login" />
+              <AuthButton variant="signup" />
+            </div>
+          ) : null}
+
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="gap-1">
@@ -95,18 +103,10 @@ const Header = ({ authState = "guest", cartItemCount = 0 }: HeaderProps) => {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               {authState === "guest" ? (
-                <>
-                  <DropdownMenuItem asChild>
-                    <Link to="/login" className="cursor-pointer">
-                      Login
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/signup" className="cursor-pointer">
-                      Sign Up
-                    </Link>
-                  </DropdownMenuItem>
-                </>
+                <div className="flex flex-col gap-2 p-2 sm:hidden">
+                  <AuthButton variant="login" />
+                  <AuthButton variant="signup" />
+                </div>
               ) : (
                 <>
                   <DropdownMenuItem asChild>
