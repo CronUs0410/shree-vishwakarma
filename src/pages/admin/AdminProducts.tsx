@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Plus, Search, Edit, Trash2, MoreHorizontal, Eye, Upload, X } from "lucide-react";
+import { useForm, Controller } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,8 +29,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { productSchema, type ProductFormData, sanitizeSearchQuery } from "@/lib/validations";
 import productRadiator from "@/assets/product-radiator-1.jpg";
 
 // Sample products - will be fetched from Firestore
@@ -47,6 +58,25 @@ const AdminProducts = () => {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
 
+  const form = useForm<ProductFormData>({
+    resolver: zodResolver(productSchema),
+    defaultValues: {
+      name: "",
+      category: "",
+      sku: "",
+      price: 0,
+      mrp: 0,
+      description: "",
+      inStock: true,
+    },
+  });
+
+  // Sanitize search input
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const sanitized = sanitizeSearchQuery(e.target.value);
+    setSearchQuery(sanitized);
+  };
+
   const filteredProducts = sampleProducts.filter((product) =>
     product.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -58,6 +88,22 @@ const AdminProducts = () => {
 
   const removeImage = (index: number) => {
     setSelectedImages(selectedImages.filter((_, i) => i !== index));
+  };
+
+  const onSubmit = (data: ProductFormData) => {
+    // Will be connected to backend - data is already validated
+    console.log("Validated product data:", data);
+    setIsAddDialogOpen(false);
+    form.reset();
+    setSelectedImages([]);
+  };
+
+  const handleDialogClose = (open: boolean) => {
+    setIsAddDialogOpen(open);
+    if (!open) {
+      form.reset();
+      setSelectedImages([]);
+    }
   };
 
   return (
@@ -72,7 +118,7 @@ const AdminProducts = () => {
           <p className="mt-1 text-muted-foreground">Manage your product inventory</p>
         </motion.div>
 
-        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+        <Dialog open={isAddDialogOpen} onOpenChange={handleDialogClose}>
           <DialogTrigger asChild>
             <Button className="gap-2">
               <Plus className="h-4 w-4" />
@@ -83,81 +129,163 @@ const AdminProducts = () => {
             <DialogHeader>
               <DialogTitle className="font-display">Add New Product</DialogTitle>
             </DialogHeader>
-            <div className="grid gap-4 py-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <Label htmlFor="name">Product Name</Label>
-                  <Input id="name" placeholder="Enter product name" className="mt-1.5" />
-                </div>
-                <div>
-                  <Label htmlFor="category">Category</Label>
-                  <Select>
-                    <SelectTrigger className="mt-1.5">
-                      <SelectValue placeholder="Select category" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {categories.map((cat) => (
-                        <SelectItem key={cat} value={cat.toLowerCase()}>
-                          {cat}
-                        </SelectItem>
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    <FormField
+                      control={form.control}
+                      name="name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Product Name</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Enter product name" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <FormField
+                    control={form.control}
+                    name="category"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Category</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select category" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {categories.map((cat) => (
+                              <SelectItem key={cat} value={cat.toLowerCase()}>
+                                {cat}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="sku"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>SKU (Optional)</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Enter SKU" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="price"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Price (₹)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            placeholder="0"
+                            {...field}
+                            onChange={(e) => field.onChange(Number(e.target.value) || 0)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="mrp"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>MRP (₹)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            placeholder="0"
+                            {...field}
+                            onChange={(e) => field.onChange(Number(e.target.value) || 0)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <div className="sm:col-span-2">
+                    <FormField
+                      control={form.control}
+                      name="description"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Description (Optional)</FormLabel>
+                          <FormControl>
+                            <Textarea placeholder="Enter product description" rows={3} {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label>Product Images</Label>
+                    <div className="mt-1.5 flex flex-wrap gap-3">
+                      {selectedImages.map((img, index) => (
+                        <div key={index} className="relative h-20 w-20 rounded-lg overflow-hidden group">
+                          <img src={img} alt="" className="h-full w-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() => removeImage(index)}
+                            className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            <X className="h-5 w-5 text-white" />
+                          </button>
+                        </div>
                       ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label htmlFor="sku">SKU</Label>
-                  <Input id="sku" placeholder="Enter SKU" className="mt-1.5" />
-                </div>
-                <div>
-                  <Label htmlFor="price">Price (₹)</Label>
-                  <Input id="price" type="number" placeholder="0" className="mt-1.5" />
-                </div>
-                <div>
-                  <Label htmlFor="mrp">MRP (₹)</Label>
-                  <Input id="mrp" type="number" placeholder="0" className="mt-1.5" />
-                </div>
-                <div className="sm:col-span-2">
-                  <Label htmlFor="description">Description</Label>
-                  <Textarea id="description" placeholder="Enter product description" className="mt-1.5" rows={3} />
-                </div>
-                <div className="sm:col-span-2">
-                  <Label>Product Images</Label>
-                  <div className="mt-1.5 flex flex-wrap gap-3">
-                    {selectedImages.map((img, index) => (
-                      <div key={index} className="relative h-20 w-20 rounded-lg overflow-hidden group">
-                        <img src={img} alt="" className="h-full w-full object-cover" />
-                        <button
-                          onClick={() => removeImage(index)}
-                          className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity"
-                        >
-                          <X className="h-5 w-5 text-white" />
-                        </button>
-                      </div>
-                    ))}
-                    <button
-                      onClick={handleImageUpload}
-                      className="flex h-20 w-20 items-center justify-center rounded-lg border-2 border-dashed border-border hover:border-accent transition-colors"
-                    >
-                      <Upload className="h-6 w-6 text-muted-foreground" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={handleImageUpload}
+                        className="flex h-20 w-20 items-center justify-center rounded-lg border-2 border-dashed border-border hover:border-accent transition-colors"
+                      >
+                        <Upload className="h-6 w-6 text-muted-foreground" />
+                      </button>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-2">Upload up to 5 images. First image will be the main image.</p>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-2">Upload up to 5 images. First image will be the main image.</p>
-                </div>
-                <div className="sm:col-span-2 flex items-center justify-between rounded-lg border border-border p-4">
-                  <div>
-                    <Label htmlFor="stock">In Stock</Label>
-                    <p className="text-sm text-muted-foreground">Product is available for purchase</p>
+                  <div className="sm:col-span-2">
+                    <FormField
+                      control={form.control}
+                      name="inStock"
+                      render={({ field }) => (
+                        <FormItem className="flex items-center justify-between rounded-lg border border-border p-4">
+                          <div>
+                            <FormLabel>In Stock</FormLabel>
+                            <p className="text-sm text-muted-foreground">Product is available for purchase</p>
+                          </div>
+                          <FormControl>
+                            <Switch checked={field.value} onCheckedChange={field.onChange} />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
                   </div>
-                  <Switch id="stock" defaultChecked />
                 </div>
-              </div>
-              <div className="flex justify-end gap-3 pt-4">
-                <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>
-                  Cancel
-                </Button>
-                <Button>Save Product</Button>
-              </div>
-            </div>
+                <div className="flex justify-end gap-3 pt-4">
+                  <Button type="button" variant="outline" onClick={() => handleDialogClose(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit">Save Product</Button>
+                </div>
+              </form>
+            </Form>
           </DialogContent>
         </Dialog>
       </div>
@@ -175,7 +303,8 @@ const AdminProducts = () => {
             type="search"
             placeholder="Search products..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={handleSearchChange}
+            maxLength={100}
             className="pl-10"
           />
         </div>

@@ -1,12 +1,23 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { MapPin, Plus, Check, ChevronRight } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import Layout from "@/components/layout/Layout";
+import { addressSchema, type AddressFormData } from "@/lib/validations";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 
 // Sample saved addresses - will be fetched from Firestore
 const savedAddresses = [
@@ -46,6 +57,25 @@ const orderSummary = {
 const Checkout = () => {
   const [selectedAddress, setSelectedAddress] = useState(savedAddresses[0]?.id || "");
   const [showAddressForm, setShowAddressForm] = useState(false);
+
+  const form = useForm<AddressFormData>({
+    resolver: zodResolver(addressSchema),
+    defaultValues: {
+      fullName: "",
+      phone: "",
+      pincode: "",
+      address: "",
+      city: "",
+      state: "",
+    },
+  });
+
+  const onSubmit = (data: AddressFormData) => {
+    // Will be connected to backend - data is already validated
+    console.log("Validated address data:", data);
+    setShowAddressForm(false);
+    form.reset();
+  };
 
   return (
     <Layout>
@@ -141,46 +171,108 @@ const Checkout = () => {
                   className="mt-6 border-t border-border pt-6"
                 >
                   <h3 className="font-display font-semibold mb-4">Add New Address</h3>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="sm:col-span-2">
-                      <Label htmlFor="fullName">Full Name</Label>
-                      <Input id="fullName" placeholder="Enter full name" className="mt-1.5" />
-                    </div>
-                    <div>
-                      <Label htmlFor="phone">Phone Number</Label>
-                      <Input id="phone" placeholder="+91 98765 43210" className="mt-1.5" />
-                    </div>
-                    <div>
-                      <Label htmlFor="pincode">Pincode</Label>
-                      <Input id="pincode" placeholder="400001" className="mt-1.5" />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <Label htmlFor="address">Full Address</Label>
-                      <Textarea
-                        id="address"
-                        placeholder="House no., Street, Landmark"
-                        className="mt-1.5"
-                        rows={3}
+                  <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 sm:grid-cols-2">
+                      <div className="sm:col-span-2">
+                        <FormField
+                          control={form.control}
+                          name="fullName"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Full Name</FormLabel>
+                              <FormControl>
+                                <Input placeholder="Enter full name" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                      <FormField
+                        control={form.control}
+                        name="phone"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Phone Number</FormLabel>
+                            <FormControl>
+                              <Input placeholder="+91 9876543210" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
                       />
-                    </div>
-                    <div>
-                      <Label htmlFor="city">City</Label>
-                      <Input id="city" placeholder="City" className="mt-1.5" />
-                    </div>
-                    <div>
-                      <Label htmlFor="state">State</Label>
-                      <Input id="state" placeholder="State" className="mt-1.5" />
-                    </div>
-                    <div className="sm:col-span-2 flex gap-3">
-                      <Button type="button" className="gap-2">
-                        <Check className="h-4 w-4" />
-                        Save Address
-                      </Button>
-                      <Button type="button" variant="outline" onClick={() => setShowAddressForm(false)}>
-                        Cancel
-                      </Button>
-                    </div>
-                  </div>
+                      <FormField
+                        control={form.control}
+                        name="pincode"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Pincode</FormLabel>
+                            <FormControl>
+                              <Input placeholder="400001" maxLength={6} {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <div className="sm:col-span-2">
+                        <FormField
+                          control={form.control}
+                          name="address"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Full Address</FormLabel>
+                              <FormControl>
+                                <Textarea
+                                  placeholder="House no., Street, Landmark"
+                                  rows={3}
+                                  {...field}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                      <FormField
+                        control={form.control}
+                        name="city"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>City</FormLabel>
+                            <FormControl>
+                              <Input placeholder="City" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="state"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>State</FormLabel>
+                            <FormControl>
+                              <Input placeholder="State" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <div className="sm:col-span-2 flex gap-3">
+                        <Button type="submit" className="gap-2">
+                          <Check className="h-4 w-4" />
+                          Save Address
+                        </Button>
+                        <Button type="button" variant="outline" onClick={() => {
+                          setShowAddressForm(false);
+                          form.reset();
+                        }}>
+                          Cancel
+                        </Button>
+                      </div>
+                    </form>
+                  </Form>
                 </motion.div>
               )}
             </motion.div>

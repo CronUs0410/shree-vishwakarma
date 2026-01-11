@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Pencil, Trash2, X } from "lucide-react";
+import { motion } from "framer-motion";
+import { Plus, Pencil, Trash2 } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
   Table,
@@ -31,6 +32,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { categorySchema, type CategoryFormData } from "@/lib/validations";
 
 interface Category {
   id: string;
@@ -47,14 +57,63 @@ const AdminCategories = () => {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
 
+  const addForm = useForm<CategoryFormData>({
+    resolver: zodResolver(categorySchema),
+    defaultValues: {
+      name: "",
+      isActive: true,
+    },
+  });
+
+  const editForm = useForm<CategoryFormData>({
+    resolver: zodResolver(categorySchema),
+    defaultValues: {
+      name: "",
+      isActive: true,
+    },
+  });
+
   const handleEdit = (category: Category) => {
     setSelectedCategory(category);
+    editForm.reset({
+      name: category.name,
+      isActive: category.isActive,
+    });
     setIsEditModalOpen(true);
   };
 
   const handleDelete = (category: Category) => {
     setSelectedCategory(category);
     setIsDeleteDialogOpen(true);
+  };
+
+  const onAddSubmit = (data: CategoryFormData) => {
+    // Will be connected to backend - data is already validated
+    console.log("Validated category data:", data);
+    setIsAddModalOpen(false);
+    addForm.reset();
+  };
+
+  const onEditSubmit = (data: CategoryFormData) => {
+    // Will be connected to backend - data is already validated
+    console.log("Validated category update:", data);
+    setIsEditModalOpen(false);
+    editForm.reset();
+  };
+
+  const handleAddModalClose = (open: boolean) => {
+    setIsAddModalOpen(open);
+    if (!open) {
+      addForm.reset();
+    }
+  };
+
+  const handleEditModalClose = (open: boolean) => {
+    setIsEditModalOpen(open);
+    if (!open) {
+      editForm.reset();
+      setSelectedCategory(null);
+    }
   };
 
   return (
@@ -151,56 +210,90 @@ const AdminCategories = () => {
         </motion.div>
 
         {/* Add Category Modal */}
-        <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
+        <Dialog open={isAddModalOpen} onOpenChange={handleAddModalClose}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>Add New Category</DialogTitle>
             </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="name">Category Name</Label>
-                <Input id="name" placeholder="Enter category name" />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label htmlFor="status">Active Status</Label>
-                <Switch id="status" defaultChecked />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsAddModalOpen(false)}>
-                Cancel
-              </Button>
-              <Button onClick={() => setIsAddModalOpen(false)}>Add Category</Button>
-            </DialogFooter>
+            <Form {...addForm}>
+              <form onSubmit={addForm.handleSubmit(onAddSubmit)} className="space-y-4 py-4">
+                <FormField
+                  control={addForm.control}
+                  name="name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Category Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter category name" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={addForm.control}
+                  name="isActive"
+                  render={({ field }) => (
+                    <FormItem className="flex items-center justify-between">
+                      <FormLabel>Active Status</FormLabel>
+                      <FormControl>
+                        <Switch checked={field.value} onCheckedChange={field.onChange} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => handleAddModalClose(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit">Add Category</Button>
+                </DialogFooter>
+              </form>
+            </Form>
           </DialogContent>
         </Dialog>
 
         {/* Edit Category Modal */}
-        <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
+        <Dialog open={isEditModalOpen} onOpenChange={handleEditModalClose}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>Edit Category</DialogTitle>
             </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="edit-name">Category Name</Label>
-                <Input
-                  id="edit-name"
-                  defaultValue={selectedCategory?.name}
-                  placeholder="Enter category name"
+            <Form {...editForm}>
+              <form onSubmit={editForm.handleSubmit(onEditSubmit)} className="space-y-4 py-4">
+                <FormField
+                  control={editForm.control}
+                  name="name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Category Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter category name" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label htmlFor="edit-status">Active Status</Label>
-                <Switch id="edit-status" defaultChecked={selectedCategory?.isActive} />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsEditModalOpen(false)}>
-                Cancel
-              </Button>
-              <Button onClick={() => setIsEditModalOpen(false)}>Save Changes</Button>
-            </DialogFooter>
+                <FormField
+                  control={editForm.control}
+                  name="isActive"
+                  render={({ field }) => (
+                    <FormItem className="flex items-center justify-between">
+                      <FormLabel>Active Status</FormLabel>
+                      <FormControl>
+                        <Switch checked={field.value} onCheckedChange={field.onChange} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => handleEditModalClose(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit">Save Changes</Button>
+                </DialogFooter>
+              </form>
+            </Form>
           </DialogContent>
         </Dialog>
 
