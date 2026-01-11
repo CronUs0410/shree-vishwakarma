@@ -13,6 +13,9 @@ import OrderDetails from "./pages/OrderDetails";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminProducts from "./pages/admin/AdminProducts";
 import AdminOrders from "./pages/admin/AdminOrders";
+import AdminCategories from "./pages/admin/AdminCategories";
+import AdminServices from "./pages/admin/AdminServices";
+import AdminServiceRequests from "./pages/admin/AdminServiceRequests";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -34,6 +37,9 @@ const App = () => (
           <Route path="/admin" element={<AdminDashboard />} />
           <Route path="/admin/products" element={<AdminProducts />} />
           <Route path="/admin/orders" element={<AdminOrders />} />
+          <Route path="/admin/categories" element={<AdminCategories />} />
+          <Route path="/admin/services" element={<AdminServices />} />
+          <Route path="/admin/service-requests" element={<AdminServiceRequests />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
