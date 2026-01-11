@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import Layout from "@/components/layout/Layout";
 import ProductCard from "@/components/ui/ProductCard";
 import SectionHeading from "@/components/ui/SectionHeading";
+import { sanitizeSearchQuery } from "@/lib/validations";
 import productRadiator from "@/assets/product-radiator-1.jpg";
 import productCoolant from "@/assets/product-coolant.jpg";
 import productOil from "@/assets/product-oil.jpg";
@@ -36,6 +37,12 @@ const Products = () => {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+
+  // Sanitize search input
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const sanitized = sanitizeSearchQuery(e.target.value);
+    setSearchQuery(sanitized);
+  };
 
   const filteredProducts = sampleProducts.filter((product) => {
     const matchesCategory = selectedCategory === "all" || product.category === selectedCategory;
@@ -75,7 +82,8 @@ const Products = () => {
                 type="search"
                 placeholder="Search products..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={handleSearchChange}
+                maxLength={100}
                 className="pl-10"
               />
               {searchQuery && (
