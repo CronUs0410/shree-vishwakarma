@@ -110,9 +110,9 @@ const Footer = () => {
           <p className="text-xs text-primary-foreground/60">
             © {currentYear} Shri Vishwakarma Radiator. All rights reserved.
           </p>
-          //<p className="text-xs text-primary-foreground/60">
-            Developed by Anuj Ramjiyani 
-          </p>//
+{/* <p className="text-xs text-primary-foreground/60">
+  Developed by Anuj Ramjiyani
+</p> */}
         </div>
       </div>
     </footer>
