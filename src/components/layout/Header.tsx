@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShoppingCart, User, Menu, X, ChevronDown, Package, Settings, LogOut, UserCircle } from "lucide-react";
+import { ShoppingCart, User, Menu, X, Package, Settings, LogOut, UserCircle, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import AuthButton from "@/components/ui/AuthButton";
+import { useAuth } from "@/contexts/AuthContext";
+import { useCart } from "@/contexts/CartContext";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,24 +14,21 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-// Auth state type - will be connected to Firebase later
-type AuthState = "guest" | "user" | "admin";
-
-interface HeaderProps {
-  authState?: AuthState;
-  cartItemCount?: number;
-}
-
-const Header = ({ authState = "guest", cartItemCount = 0 }: HeaderProps) => {
+const Header = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const location = useLocation();
+
+  const { itemCount: cartItemCount } = useCart();
+
+  const { user, role, logout } = useAuth();
+  const isLoggedIn = !!user;
+  const isAdmin = role === "admin";
 
   const navLinks = [
     { name: "Home", path: "/" },
     { name: "Products", path: "/products" },
     { name: "Services", path: "/services" },
     { name: "About", path: "/about" },
-    { name: "Contact", path: "/contact" },
   ];
 
   const isActive = (path: string) => location.pathname === path;
@@ -67,6 +66,30 @@ const Header = ({ authState = "guest", cartItemCount = 0 }: HeaderProps) => {
               {link.name}
             </Link>
           ))}
+          {isLoggedIn ? (
+            <Link
+              to="/orders"
+              className={`px-4 py-2 text-sm font-medium transition-colors rounded-md ${
+                isActive("/orders")
+                  ? "text-accent bg-accent/10"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
+              }`}
+            >
+              My Orders
+            </Link>
+          ) : null}
+          {isAdmin ? (
+            <Link
+              to="/admin"
+              className={`px-4 py-2 text-sm font-medium transition-colors rounded-md ${
+                location.pathname.startsWith("/admin")
+                  ? "text-accent bg-accent/10"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
+              }`}
+            >
+              Admin Panel
+            </Link>
+          ) : null}
         </nav>
 
         {/* Right Actions */}
@@ -88,56 +111,60 @@ const Header = ({ authState = "guest", cartItemCount = 0 }: HeaderProps) => {
           </Link>
 
           {/* Auth Buttons for Guest / Profile Dropdown for Users */}
-          {authState === "guest" ? (
-            <div className="hidden items-center gap-2 sm:flex">
+          {!isLoggedIn ? (
+            <div className="flex items-center gap-2">
               <AuthButton variant="login" />
               <AuthButton variant="signup" />
             </div>
           ) : null}
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="gap-1">
-                <User className="h-5 w-5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              {authState === "guest" ? (
-                <div className="flex flex-col gap-2 p-2 sm:hidden">
-                  <AuthButton variant="login" />
-                  <AuthButton variant="signup" />
-                </div>
-              ) : (
-                <>
+          {isLoggedIn ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="gap-1">
+                  <User className="h-5 w-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem asChild>
+                  <Link to="/orders" className="cursor-pointer">
+                    <Package className="mr-2 h-4 w-4" />
+                    My Orders
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/my-services" className="cursor-pointer">
+                    <Wrench className="mr-2 h-4 w-4" />
+                    My Services
+                  </Link>
+                </DropdownMenuItem>
+                {isAdmin ? (
                   <DropdownMenuItem asChild>
-                    <Link to="/orders" className="cursor-pointer">
-                      <Package className="mr-2 h-4 w-4" />
-                      My Orders
+                    <Link to="/admin" className="cursor-pointer">
+                      <Settings className="mr-2 h-4 w-4" />
+                      Admin Panel
                     </Link>
                   </DropdownMenuItem>
-                  {authState === "admin" && (
-                    <DropdownMenuItem asChild>
-                      <Link to="/admin" className="cursor-pointer">
-                        <Settings className="mr-2 h-4 w-4" />
-                        Admin Panel
-                      </Link>
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem asChild>
-                    <Link to="/profile" className="cursor-pointer">
-                      <UserCircle className="mr-2 h-4 w-4" />
-                      Profile
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem className="cursor-pointer text-destructive">
-                    <LogOut className="mr-2 h-4 w-4" />
-                    Logout
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                ) : null}
+                <DropdownMenuItem asChild>
+                  <Link to="/profile" className="cursor-pointer">
+                    <UserCircle className="mr-2 h-4 w-4" />
+                    Profile
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="cursor-pointer text-destructive"
+                  onSelect={async () => {
+                    await logout();
+                  }}
+                >
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Logout
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
 
           {/* Mobile Menu Toggle */}
           <Button
@@ -175,6 +202,32 @@ const Header = ({ authState = "guest", cartItemCount = 0 }: HeaderProps) => {
                   {link.name}
                 </Link>
               ))}
+              {isLoggedIn ? (
+                <Link
+                  to="/orders"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={`px-4 py-3 text-sm font-medium transition-colors rounded-md ${
+                    isActive("/orders")
+                      ? "text-accent bg-accent/10"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                  }`}
+                >
+                  My Orders
+                </Link>
+              ) : null}
+              {isAdmin ? (
+                <Link
+                  to="/admin"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={`px-4 py-3 text-sm font-medium transition-colors rounded-md ${
+                    location.pathname.startsWith("/admin")
+                      ? "text-accent bg-accent/10"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                  }`}
+                >
+                  Admin Panel
+                </Link>
+              ) : null}
             </nav>
           </motion.div>
         )}

@@ -1,42 +1,37 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Filter, Grid3X3, LayoutList, Search, X } from "lucide-react";
+import { Filter, Search, X } from "lucide-react";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Layout from "@/components/layout/Layout";
 import ProductCard from "@/components/ui/ProductCard";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { sanitizeSearchQuery } from "@/lib/validations";
-import productRadiator from "@/assets/product-radiator-1.jpg";
-import productCoolant from "@/assets/product-coolant.jpg";
-import productOil from "@/assets/product-oil.jpg";
-import productSpares from "@/assets/product-spares.jpg";
+import { db } from "@/lib/firebase";
+import { toast } from "@/hooks/use-toast";
 
-// Categories - will be fetched from backend
-const categories = [
-  { id: "all", name: "All Products" },
-  { id: "radiators", name: "Radiators" },
-  { id: "coolants", name: "Coolants" },
-  { id: "oils", name: "Oils & Lubricants" },
-  { id: "spares", name: "Spare Parts" },
-];
+interface Category {
+  id: string;
+  name: string;
+}
 
-// Sample products - will be fetched from Firestore
-const sampleProducts = [
-  { id: "1", name: "Heavy Duty Truck Radiator - Universal Fit", image: productRadiator, price: 12500, mrp: 15000, category: "radiators" },
-  { id: "2", name: "Premium Engine Coolant 5L - Long Life Formula", image: productCoolant, price: 850, mrp: 1000, category: "coolants" },
-  { id: "3", name: "Diesel Engine Oil 15W-40 - 7L Pack", image: productOil, price: 2200, mrp: 2500, category: "oils" },
-  { id: "4", name: "Radiator Hose & Clamp Kit - Complete Set", image: productSpares, price: 450, mrp: 600, category: "spares" },
-  { id: "5", name: "Aluminum Core Radiator - Tata Prima", image: productRadiator, price: 18500, mrp: 22000, category: "radiators" },
-  { id: "6", name: "Concentrated Coolant 1L - Red Formula", image: productCoolant, price: 320, mrp: 400, category: "coolants" },
-  { id: "7", name: "Transmission Fluid ATF - 4L", image: productOil, price: 1800, mrp: 2100, category: "oils" },
-  { id: "8", name: "Thermostat Assembly - Universal", image: productSpares, price: 650, mrp: 800, category: "spares", inStock: false },
-];
+interface Product {
+  id: string;
+  name: string;
+  categoryId: string;
+  price: number;
+  mrp: number;
+  stock: number;
+  images: string[];
+}
 
 const Products = () => {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
 
   // Sanitize search input
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -44,11 +39,82 @@ const Products = () => {
     setSearchQuery(sanitized);
   };
 
-  const filteredProducts = sampleProducts.filter((product) => {
-    const matchesCategory = selectedCategory === "all" || product.category === selectedCategory;
-    const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+  useEffect(() => {
+    const catsQ = collection(db, "categories");
+    const unsubCats = onSnapshot(
+      catsQ,
+      (snap) => {
+        const next = snap.docs
+          .map((d) => {
+            const data = d.data() as { name?: string; isActive?: boolean };
+            return {
+              id: d.id,
+              name: data.name ?? "",
+              isActive: !!data.isActive,
+            };
+          })
+          .filter((c) => c.isActive)
+          .map(({ id, name }) => ({ id, name }))
+          .sort((a, b) => a.name.localeCompare(b.name));
+
+        setCategories(next);
+      },
+      (err) => {
+        console.error("Failed to load categories", err);
+        toast({
+          title: "Failed to load categories",
+          description: err?.message ?? "Please try again.",
+          variant: "destructive",
+        });
+      },
+    );
+
+    const productsQ = query(collection(db, "products"), where("isActive", "==", true));
+    const unsubProducts = onSnapshot(
+      productsQ,
+      (snap) => {
+        setProducts(
+          snap.docs.map((d) => {
+            const data = d.data() as any;
+            return {
+              id: d.id,
+              name: data.name ?? "",
+              categoryId: data.categoryId ?? "",
+              price: Number(data.price ?? 0),
+              mrp: Number(data.mrp ?? 0),
+              stock: Number(data.stock ?? 0),
+              images: Array.isArray(data.images) ? data.images : [],
+            };
+          }),
+        );
+      },
+      (err) => {
+        console.error("Failed to load products", err);
+        toast({
+          title: "Failed to load products",
+          description: err?.message ?? "Please try again.",
+          variant: "destructive",
+        });
+      },
+    );
+
+    return () => {
+      unsubCats();
+      unsubProducts();
+    };
+  }, []);
+
+  const activeCategoryIds = useMemo(() => new Set(categories.map((c) => c.id)), [categories]);
+
+  const filteredProducts = useMemo(() => {
+    const q = searchQuery.toLowerCase();
+    return products.filter((product) => {
+      if (!activeCategoryIds.has(product.categoryId)) return false;
+      const matchesCategory = selectedCategory === "all" || product.categoryId === selectedCategory;
+      const matchesSearch = !searchQuery || product.name.toLowerCase().includes(q);
+      return matchesCategory && matchesSearch;
+    });
+  }, [products, activeCategoryIds, selectedCategory, searchQuery]);
 
   return (
     <Layout>
@@ -153,7 +219,15 @@ const Products = () => {
           {filteredProducts.length > 0 ? (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {filteredProducts.map((product) => (
-                <ProductCard key={product.id} {...product} />
+                <ProductCard
+                  key={product.id}
+                  id={product.id}
+                  name={product.name}
+                  image={product.images?.[0] ?? ""}
+                  price={product.price}
+                  mrp={product.mrp}
+                  stock={product.stock}
+                />
               ))}
             </div>
           ) : (

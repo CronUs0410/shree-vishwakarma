@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { ShoppingCart, Eye } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { useCart } from "@/contexts/CartContext";
 
 interface ProductCardProps {
   id: string;
@@ -9,11 +10,15 @@ interface ProductCardProps {
   image: string;
   price: number;
   mrp: number;
-  inStock?: boolean;
+  stock?: number;
 }
 
-const ProductCard = ({ id, name, image, price, mrp, inStock = true }: ProductCardProps) => {
+const ProductCard = ({ id, name, image, price, mrp, stock = 0 }: ProductCardProps) => {
   const discount = Math.round(((mrp - price) / mrp) * 100);
+  const isOutOfStock = stock === 0;
+  const isLowStock = stock > 0 && stock <= 10;
+
+  const { addToCart, loading } = useCart();
 
   return (
     <motion.div
@@ -31,7 +36,7 @@ const ProductCard = ({ id, name, image, price, mrp, inStock = true }: ProductCar
       )}
 
       {/* Stock Badge */}
-      {!inStock && (
+      {isOutOfStock && (
         <div className="absolute right-3 top-3 z-10 rounded-full bg-destructive px-2.5 py-1 text-xs font-bold text-destructive-foreground">
           Out of Stock
         </div>
@@ -74,13 +79,28 @@ const ProductCard = ({ id, name, image, price, mrp, inStock = true }: ProductCar
           )}
         </div>
 
+        {isLowStock && (
+          <div className="mt-1 text-xs font-medium text-muted-foreground">
+            Only {stock} left in stock
+          </div>
+        )}
+
         <Button
           className="mt-3 w-full gap-2"
           size="sm"
-          disabled={!inStock}
+          disabled={isOutOfStock || loading}
+          onClick={() =>
+            addToCart({
+              id,
+              name,
+              price,
+              mrp,
+              image,
+            })
+          }
         >
           <ShoppingCart className="h-4 w-4" />
-          {inStock ? "Add to Cart" : "Out of Stock"}
+          {isOutOfStock ? "Out of Stock" : "Add to Cart"}
         </Button>
       </div>
     </motion.div>

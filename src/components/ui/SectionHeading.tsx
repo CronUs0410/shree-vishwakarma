@@ -19,7 +19,7 @@ const SectionHeading = ({ title, subtitle, centered = false }: SectionHeadingPro
         {title}
       </h2>
       {subtitle && (
-        <p className="mt-2 text-muted-foreground max-w-2xl lg:text-lg">
+        <p className={`mt-2 text-muted-foreground max-w-2xl lg:text-lg ${centered ? "mx-auto" : ""}`}>
           {subtitle}
         </p>
       )}

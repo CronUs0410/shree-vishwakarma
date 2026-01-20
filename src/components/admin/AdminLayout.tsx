@@ -13,7 +13,6 @@ import {
   Menu,
   X,
   LogOut,
-  Bell,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -130,12 +129,6 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
           <div className="flex-1" />
 
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" className="relative">
-              <Bell className="h-5 w-5" />
-              <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[10px] font-bold text-accent-foreground">
-                3
-              </span>
-            </Button>
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground font-medium text-sm">
               A
             </div>

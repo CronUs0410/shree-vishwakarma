@@ -1,8 +1,18 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Plus, Pencil, Trash2 } from "lucide-react";
+import { Plus, Pencil } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  addDoc,
+  collection,
+  doc,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  updateDoc,
+} from "firebase/firestore";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,16 +33,6 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
   Form,
   FormControl,
   FormField,
@@ -41,6 +41,8 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { categorySchema, type CategoryFormData } from "@/lib/validations";
+import { db } from "@/lib/firebase";
+import { toast } from "@/hooks/use-toast";
 
 interface Category {
   id: string;
@@ -48,14 +50,13 @@ interface Category {
   isActive: boolean;
 }
 
-// Placeholder data structure - will be replaced with actual data
-const placeholderCategories: Category[] = [];
-
 const AdminCategories = () => {
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   const addForm = useForm<CategoryFormData>({
     resolver: zodResolver(categorySchema),
@@ -82,23 +83,97 @@ const AdminCategories = () => {
     setIsEditModalOpen(true);
   };
 
-  const handleDelete = (category: Category) => {
-    setSelectedCategory(category);
-    setIsDeleteDialogOpen(true);
+  useEffect(() => {
+    const q = query(collection(db, "categories"), orderBy("createdAt", "desc"));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        setCategories(
+          snap.docs.map((d) => {
+            const data = d.data() as Omit<Category, "id">;
+            return {
+              id: d.id,
+              name: data.name,
+              isActive: !!data.isActive,
+            };
+          }),
+        );
+        setLoading(false);
+      },
+      (err) => {
+        console.error("Failed to load categories", err);
+        toast({
+          title: "Failed to load categories",
+          description: err?.message ?? "Please try again.",
+          variant: "destructive",
+        });
+        setLoading(false);
+      },
+    );
+
+    return () => unsub();
+  }, []);
+
+  const onAddSubmitFirestore = async (data: CategoryFormData) => {
+    try {
+      setIsSaving(true);
+      await addDoc(collection(db, "categories"), {
+        name: data.name,
+        isActive: data.isActive,
+        createdAt: serverTimestamp(),
+      });
+      setIsAddModalOpen(false);
+      addForm.reset();
+      toast({ title: "Category added" });
+    } catch (err: any) {
+      console.error("Failed to add category", err);
+      toast({
+        title: "Failed to add category",
+        description: err?.message ?? "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const onAddSubmit = (data: CategoryFormData) => {
-    // Will be connected to backend - data is already validated
-    console.log("Validated category data:", data);
-    setIsAddModalOpen(false);
-    addForm.reset();
+  const onEditSubmitFirestore = async (data: CategoryFormData) => {
+    if (!selectedCategory) return;
+    try {
+      setIsSaving(true);
+      await updateDoc(doc(db, "categories", selectedCategory.id), {
+        name: data.name,
+        isActive: data.isActive,
+      });
+      setIsEditModalOpen(false);
+      editForm.reset();
+      setSelectedCategory(null);
+      toast({ title: "Category updated" });
+    } catch (err: any) {
+      console.error("Failed to update category", err);
+      toast({
+        title: "Failed to update category",
+        description: err?.message ?? "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const onEditSubmit = (data: CategoryFormData) => {
-    // Will be connected to backend - data is already validated
-    console.log("Validated category update:", data);
-    setIsEditModalOpen(false);
-    editForm.reset();
+  const toggleActive = async (category: Category) => {
+    try {
+      await updateDoc(doc(db, "categories", category.id), {
+        isActive: !category.isActive,
+      });
+    } catch (err: any) {
+      console.error("Failed to toggle category", err);
+      toast({
+        title: "Failed to update category",
+        description: err?.message ?? "Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleAddModalClose = (open: boolean) => {
@@ -152,7 +227,13 @@ const AdminCategories = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {placeholderCategories.length === 0 ? (
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={3} className="h-32 text-center text-muted-foreground">
+                    Loading...
+                  </TableCell>
+                </TableRow>
+              ) : categories.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={3} className="h-32 text-center">
                     <div className="flex flex-col items-center justify-center text-muted-foreground">
@@ -162,7 +243,7 @@ const AdminCategories = () => {
                   </TableCell>
                 </TableRow>
               ) : (
-                placeholderCategories.map((category, index) => (
+                categories.map((category, index) => (
                   <motion.tr
                     key={category.id}
                     initial={{ opacity: 0, x: -20 }}
@@ -183,7 +264,12 @@ const AdminCategories = () => {
                       </span>
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center justify-end gap-2">
+                        <Switch
+                          checked={category.isActive}
+                          onCheckedChange={() => toggleActive(category)}
+                          aria-label="Toggle Active"
+                        />
                         <Button
                           variant="ghost"
                           size="icon"
@@ -191,14 +277,6 @@ const AdminCategories = () => {
                           onClick={() => handleEdit(category)}
                         >
                           <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-destructive hover:text-destructive"
-                          onClick={() => handleDelete(category)}
-                        >
-                          <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
                     </TableCell>
@@ -216,7 +294,7 @@ const AdminCategories = () => {
               <DialogTitle>Add New Category</DialogTitle>
             </DialogHeader>
             <Form {...addForm}>
-              <form onSubmit={addForm.handleSubmit(onAddSubmit)} className="space-y-4 py-4">
+              <form onSubmit={addForm.handleSubmit(onAddSubmitFirestore)} className="space-y-4 py-4">
                 <FormField
                   control={addForm.control}
                   name="name"
@@ -246,7 +324,7 @@ const AdminCategories = () => {
                   <Button type="button" variant="outline" onClick={() => handleAddModalClose(false)}>
                     Cancel
                   </Button>
-                  <Button type="submit">Add Category</Button>
+                  <Button type="submit" disabled={isSaving}>Add Category</Button>
                 </DialogFooter>
               </form>
             </Form>
@@ -260,7 +338,7 @@ const AdminCategories = () => {
               <DialogTitle>Edit Category</DialogTitle>
             </DialogHeader>
             <Form {...editForm}>
-              <form onSubmit={editForm.handleSubmit(onEditSubmit)} className="space-y-4 py-4">
+              <form onSubmit={editForm.handleSubmit(onEditSubmitFirestore)} className="space-y-4 py-4">
                 <FormField
                   control={editForm.control}
                   name="name"
@@ -290,30 +368,12 @@ const AdminCategories = () => {
                   <Button type="button" variant="outline" onClick={() => handleEditModalClose(false)}>
                     Cancel
                   </Button>
-                  <Button type="submit">Save Changes</Button>
+                  <Button type="submit" disabled={isSaving}>Save Changes</Button>
                 </DialogFooter>
               </form>
             </Form>
           </DialogContent>
         </Dialog>
-
-        {/* Delete Confirmation Dialog */}
-        <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete Category</AlertDialogTitle>
-              <AlertDialogDescription>
-                Are you sure you want to delete "{selectedCategory?.name}"? This action cannot be undone.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
       </motion.div>
     </AdminLayout>
   );

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import type { Location } from "react-router-dom";
 import { motion, Variants, Easing } from "framer-motion";
 import { Eye, EyeOff, LogIn, ArrowRight, Mail, Lock } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -9,6 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import type { FirebaseError } from "firebase/app";
 
 const loginSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
@@ -21,6 +25,7 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
 
   const {
     register,
@@ -32,10 +37,24 @@ const Login = () => {
 
   const onSubmit = async (data: LoginFormData) => {
     setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    setIsLoading(false);
-    toast.success("Login successful!");
-    navigate("/");
+    try {
+      await signInWithEmailAndPassword(auth, data.email, data.password);
+      toast.success("Login successful!");
+
+      // Check for redirect query param first, then location state
+      const searchParams = new URLSearchParams(window.location.search);
+      const redirectParam = searchParams.get("redirect");
+      const fromPath = (location.state as { from?: Location } | null)?.from?.pathname;
+      
+      const redirectTo = redirectParam || fromPath || "/";
+      navigate(redirectTo, { replace: true });
+    } catch (err) {
+      const e = err as FirebaseError;
+      toast.error(e?.code ? `Login failed: ${e.code}` : "Invalid email or password");
+      console.error("Login error:", e);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const containerVariants: Variants = {

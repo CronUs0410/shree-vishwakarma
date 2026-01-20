@@ -1,52 +1,105 @@
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Package, ChevronRight, ShoppingBag } from "lucide-react";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import Layout from "@/components/layout/Layout";
-import productRadiator from "@/assets/product-radiator-1.jpg";
+import { db } from "@/lib/firebase";
+import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "@/hooks/use-toast";
 
-// Sample orders - will be fetched from Firestore
-const orders = [
-  {
-    id: "ORD-2024-001",
-    date: "2024-01-15",
-    status: "delivered",
-    total: 14200,
-    items: [
-      { name: "Heavy Duty Truck Radiator", image: productRadiator, quantity: 1 },
-      { name: "Premium Engine Coolant 5L", image: productRadiator, quantity: 2 },
-    ],
-  },
-  {
-    id: "ORD-2024-002",
-    date: "2024-01-20",
-    status: "shipped",
-    total: 18500,
-    items: [
-      { name: "Aluminum Core Radiator - Tata Prima", image: productRadiator, quantity: 1 },
-    ],
-  },
-  {
-    id: "ORD-2024-003",
-    date: "2024-01-22",
-    status: "processing",
-    total: 3050,
-    items: [
-      { name: "Diesel Engine Oil 15W-40", image: productRadiator, quantity: 1 },
-      { name: "Radiator Hose Kit", image: productRadiator, quantity: 1 },
-    ],
-  },
-];
-
-const statusConfig: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
-  processing: { label: "Processing", variant: "secondary" },
-  shipped: { label: "Shipped", variant: "default" },
-  delivered: { label: "Delivered", variant: "outline" },
-  cancelled: { label: "Cancelled", variant: "destructive" },
+type UserOrderRow = {
+  id: string;
+  createdAt: Date | null;
+  status: string;
+  totalAmount: number;
+  paymentMethod: string;
+  items: Array<{ productId: string; name: string; image: string; quantity: number }>;
 };
 
+function normalizeOrderStatus(status: string) {
+  const s = String(status ?? "").toLowerCase();
+  if (s === "processing") return "confirmed";
+  return s || "placed";
+}
+
+function shortOrderId(id: string) {
+  return `#${id.slice(0, 8).toUpperCase()}`;
+}
+
+const statusConfig: Record<string, { label: string; className: string }> = {
+  placed: { label: "Placed", className: "bg-accent/10 text-accent" },
+  confirmed: { label: "Confirmed", className: "bg-warning/10 text-warning" },
+  shipped: { label: "Shipped", className: "bg-accent/10 text-accent" },
+  delivered: { label: "Delivered", className: "bg-success/10 text-success" },
+  cancelled: { label: "Cancelled", className: "bg-destructive/10 text-destructive" },
+};
+
+const steps = ["placed", "confirmed", "shipped", "delivered"] as const;
+
 const Orders = () => {
+  const { user } = useAuth();
+  const [orders, setOrders] = useState<UserOrderRow[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!user) return;
+    const q = query(
+      collection(db, "orders"),
+      where("userId", "==", user.uid),
+    );
+
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const next: UserOrderRow[] = snap.docs.map((d) => {
+          const data = d.data() as any;
+          const createdAt = data.createdAt;
+          const date = createdAt && typeof createdAt.toDate === "function" ? createdAt.toDate() : null;
+          const items = Array.isArray(data.items) ? data.items : [];
+
+          return {
+            id: d.id,
+            createdAt: date,
+            status: normalizeOrderStatus(data.status ?? "placed"),
+            totalAmount: Number(data.totalAmount ?? data.total ?? 0),
+            paymentMethod: String(data.paymentMethod ?? "COD"),
+            items: items.map((i: any) => ({
+              productId: String(i.productId ?? ""),
+              name: String(i.name ?? ""),
+              image: String(i.image ?? ""),
+              quantity: Number(i.quantity ?? 0),
+            })),
+          };
+        });
+
+        next.sort((a, b) => {
+          const ta = a.createdAt?.getTime() ?? 0;
+          const tb = b.createdAt?.getTime() ?? 0;
+          return tb - ta;
+        });
+
+        setOrders(next);
+        setLoading(false);
+      },
+      (err) => {
+        console.error("Failed to load orders", err);
+        setLoading(false);
+        toast({
+          title: "Failed to load orders",
+          description: err?.message ?? "Please try again.",
+          variant: "destructive",
+        });
+      },
+    );
+
+    return () => unsub();
+  }, [user]);
+
+  const hasOrders = useMemo(() => orders.length > 0, [orders.length]);
+
   return (
     <Layout>
       <div className="container py-8 lg:py-12">
@@ -63,7 +116,11 @@ const Orders = () => {
           </p>
         </motion.div>
 
-        {orders.length > 0 ? (
+        {loading ? (
+          <div className="mt-8 rounded-xl bg-card p-6 shadow-soft text-muted-foreground">
+            Loading your orders...
+          </div>
+        ) : hasOrders ? (
           <div className="mt-8 space-y-4">
             {orders.map((order, index) => (
               <motion.div
@@ -72,10 +129,7 @@ const Orders = () => {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4, delay: index * 0.1 }}
               >
-                <Link
-                  to={`/orders/${order.id}`}
-                  className="block rounded-xl bg-card p-6 shadow-soft transition-all hover:shadow-medium"
-                >
+                <Link to={`/orders/${order.id}`} className="block rounded-xl bg-card p-6 shadow-soft transition-all hover:shadow-medium">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     {/* Order Info */}
                     <div className="flex items-start gap-4">
@@ -85,21 +139,23 @@ const Orders = () => {
                       <div>
                         <div className="flex items-center gap-3">
                           <h3 className="font-display font-semibold text-card-foreground">
-                            {order.id}
+                            {shortOrderId(order.id)}
                           </h3>
-                          <Badge variant={statusConfig[order.status].variant}>
-                            {statusConfig[order.status].label}
+                          <Badge className={`${(statusConfig[order.status] ?? statusConfig.placed).className} border-0`}>
+                            {(statusConfig[order.status] ?? statusConfig.placed).label}
                           </Badge>
                         </div>
                         <p className="mt-1 text-sm text-muted-foreground">
-                          Placed on {new Date(order.date).toLocaleDateString("en-IN", {
-                            day: "numeric",
-                            month: "long",
-                            year: "numeric",
-                          })}
+                          {order.createdAt
+                            ? `Placed on ${order.createdAt.toLocaleDateString("en-IN", {
+                                day: "numeric",
+                                month: "long",
+                                year: "numeric",
+                              })}`
+                            : "-"}
                         </p>
                         <p className="mt-1 text-sm">
-                          {order.items.length} item(s) • ₹{order.total.toLocaleString()}
+                          {order.items.length} item(s) • ₹{order.totalAmount.toLocaleString()} • {order.paymentMethod}
                         </p>
                       </div>
                     </div>
@@ -131,42 +187,41 @@ const Orders = () => {
 
                   {/* Status Timeline */}
                   <div className="mt-6 pt-4 border-t border-border">
-                    <div className="flex items-center gap-2">
-                      {["processing", "shipped", "delivered"].map((step, idx) => {
-                        const steps = ["processing", "shipped", "delivered"];
-                        const currentIdx = steps.indexOf(order.status);
-                        const isCompleted = idx <= currentIdx;
-                        const isActive = idx === currentIdx;
+                    {order.status === "cancelled" ? (
+                      <div className="flex items-center gap-2">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium bg-destructive text-destructive-foreground">
+                          1
+                        </div>
+                        <span className="text-xs font-medium text-destructive">Cancelled</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        {steps.map((step, idx) => {
+                          const currentIdx = steps.indexOf((order.status as any) ?? "placed");
+                          const safeCurrentIdx = currentIdx >= 0 ? currentIdx : 0;
+                          const isCompleted = idx <= safeCurrentIdx;
+                          const isActive = idx === safeCurrentIdx;
 
-                        return (
-                          <div key={step} className="flex items-center flex-1 last:flex-none">
-                            <div
-                              className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition-colors ${
-                                isCompleted
-                                  ? "bg-accent text-accent-foreground"
-                                  : "bg-muted text-muted-foreground"
-                              }`}
-                            >
-                              {idx + 1}
-                            </div>
-                            <span
-                              className={`ml-2 text-xs font-medium capitalize ${
-                                isActive ? "text-accent" : "text-muted-foreground"
-                              }`}
-                            >
-                              {step}
-                            </span>
-                            {idx < 2 && (
+                          return (
+                            <div key={step} className="flex items-center flex-1 last:flex-none">
                               <div
-                                className={`mx-2 h-0.5 flex-1 ${
-                                  idx < currentIdx ? "bg-accent" : "bg-muted"
+                                className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition-colors ${
+                                  isCompleted ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground"
                                 }`}
-                              />
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
+                              >
+                                {idx + 1}
+                              </div>
+                              <span className={`ml-2 text-xs font-medium capitalize ${isActive ? "text-accent" : "text-muted-foreground"}`}>
+                                {step}
+                              </span>
+                              {idx < steps.length - 1 && (
+                                <div className={`mx-2 h-0.5 flex-1 ${idx < safeCurrentIdx ? "bg-accent" : "bg-muted"}`} />
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 </Link>
               </motion.div>

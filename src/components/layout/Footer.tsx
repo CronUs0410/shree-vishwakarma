@@ -37,11 +37,11 @@ const Footer = () => {
             <ul className="space-y-3">
               <li className="flex items-start gap-3 text-sm text-primary-foreground/80">
                 <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-accent" />
-                <span>123 Industrial Area, Main Highway Road, City - 123456</span>
+                <span>Zero Point Circle, Mundra, Nanakpaya, Gujarat 370421</span>
               </li>
               <li className="flex items-center gap-3 text-sm text-primary-foreground/80">
                 <Phone className="h-4 w-4 shrink-0 text-accent" />
-                <span>+91 98765 43210</span>
+                <span>+91 94996 67884, +91 73856 89102</span>
               </li>
               <li className="flex items-center gap-3 text-sm text-primary-foreground/80">
                 <Mail className="h-4 w-4 shrink-0 text-accent" />
@@ -49,7 +49,7 @@ const Footer = () => {
               </li>
               <li className="flex items-center gap-3 text-sm text-primary-foreground/80">
                 <Clock className="h-4 w-4 shrink-0 text-accent" />
-                <span>Mon - Sat: 9:00 AM - 7:00 PM</span>
+                <span>Mon - Sun: 9:00 AM - 9:00 PM</span>
               </li>
             </ul>
           </div>
@@ -65,7 +65,6 @@ const Footer = () => {
                 { name: "Products", path: "/products" },
                 { name: "Services", path: "/services" },
                 { name: "About Us", path: "/about" },
-                { name: "Contact", path: "/contact" },
               ].map((link) => (
                 <li key={link.path}>
                   <Link
@@ -112,7 +111,7 @@ const Footer = () => {
             © {currentYear} Shri Vishwakarma Radiator. All rights reserved.
           </p>
           <p className="text-xs text-primary-foreground/60">
-            Designed with ❤️ for the trucking industry
+            Developed by Anuj Ramjiyani 
           </p>
         </div>
       </div>

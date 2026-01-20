@@ -10,7 +10,7 @@ interface LayoutProps {
 const Layout = ({ children, showFooter = true }: LayoutProps) => {
   return (
     <div className="flex min-h-screen flex-col">
-      <Header authState="guest" cartItemCount={3} />
+      <Header />
       <main className="flex-1">{children}</main>
       {showFooter && <Footer />}
     </div>

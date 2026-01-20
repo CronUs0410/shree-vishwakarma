@@ -3,33 +3,13 @@ import { motion } from "framer-motion";
 import { Minus, Plus, Trash2, ShoppingBag, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Layout from "@/components/layout/Layout";
-import productRadiator from "@/assets/product-radiator-1.jpg";
-import productCoolant from "@/assets/product-coolant.jpg";
-
-// Sample cart items - will be managed with state/context
-const cartItems = [
-  {
-    id: "1",
-    name: "Heavy Duty Truck Radiator - Universal Fit",
-    image: productRadiator,
-    price: 12500,
-    mrp: 15000,
-    quantity: 1,
-  },
-  {
-    id: "2",
-    name: "Premium Engine Coolant 5L - Long Life Formula",
-    image: productCoolant,
-    price: 850,
-    mrp: 1000,
-    quantity: 2,
-  },
-];
+import { useCart } from "@/contexts/CartContext";
 
 const Cart = () => {
-  const subtotal = cartItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
+  const { items: cartItems, subtotal, itemCount, loading, updateQuantity, removeFromCart } = useCart();
+
   const savings = cartItems.reduce((acc, item) => acc + (item.mrp - item.price) * item.quantity, 0);
-  const deliveryCharge = subtotal > 5000 ? 0 : 150;
+  const deliveryCharge = subtotal > 5000 ? 0 : 30;
   const total = subtotal + deliveryCharge;
 
   return (
@@ -44,7 +24,7 @@ const Cart = () => {
             Shopping Cart
           </h1>
           <p className="mt-2 text-muted-foreground">
-            {cartItems.length} items in your cart
+            {itemCount} items in your cart
           </p>
         </motion.div>
 
@@ -54,14 +34,14 @@ const Cart = () => {
             <div className="lg:col-span-2 space-y-4">
               {cartItems.map((item, index) => (
                 <motion.div
-                  key={item.id}
+                  key={item.productId}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.4, delay: index * 0.1 }}
                   className="flex gap-4 rounded-xl bg-card p-4 shadow-soft sm:p-6"
                 >
                   {/* Product Image */}
-                  <Link to={`/products/${item.id}`} className="shrink-0">
+                  <Link to={`/products/${item.productId}`} className="shrink-0">
                     <div className="h-24 w-24 overflow-hidden rounded-lg bg-muted sm:h-32 sm:w-32">
                       <img
                         src={item.image}
@@ -73,7 +53,7 @@ const Cart = () => {
 
                   {/* Product Details */}
                   <div className="flex flex-1 flex-col">
-                    <Link to={`/products/${item.id}`}>
+                    <Link to={`/products/${item.productId}`}>
                       <h3 className="font-display font-semibold text-card-foreground hover:text-accent transition-colors line-clamp-2">
                         {item.name}
                       </h3>
@@ -91,17 +71,31 @@ const Cart = () => {
                     <div className="mt-auto flex items-center justify-between pt-4">
                       {/* Quantity Controls */}
                       <div className="flex items-center rounded-lg border border-border">
-                        <button className="p-2 hover:bg-muted transition-colors">
+                        <button
+                          className="p-2 hover:bg-muted transition-colors"
+                          disabled={loading}
+                          onClick={() => updateQuantity(item.productId, Math.max(1, item.quantity - 1))}
+                        >
                           <Minus className="h-4 w-4" />
                         </button>
                         <span className="w-10 text-center font-medium">{item.quantity}</span>
-                        <button className="p-2 hover:bg-muted transition-colors">
+                        <button
+                          className="p-2 hover:bg-muted transition-colors"
+                          disabled={loading}
+                          onClick={() => updateQuantity(item.productId, item.quantity + 1)}
+                        >
                           <Plus className="h-4 w-4" />
                         </button>
                       </div>
 
                       {/* Remove Button */}
-                      <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive hover:bg-destructive/10">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={loading}
+                        onClick={() => removeFromCart(item.productId)}
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                      >
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>

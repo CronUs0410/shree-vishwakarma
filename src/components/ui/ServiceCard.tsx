@@ -1,14 +1,12 @@
 import { motion } from "framer-motion";
-import { LucideIcon } from "lucide-react";
 
 interface ServiceCardProps {
-  icon: LucideIcon;
   title: string;
   description: string;
   index?: number;
 }
 
-const ServiceCard = ({ icon: Icon, title, description, index = 0 }: ServiceCardProps) => {
+const ServiceCard = ({ title, description, index = 0 }: ServiceCardProps) => {
   return (
     <motion.div
       initial={{ opacity: 0, y: 30 }}
@@ -18,11 +16,6 @@ const ServiceCard = ({ icon: Icon, title, description, index = 0 }: ServiceCardP
       whileHover={{ y: -4 }}
       className="group relative overflow-hidden rounded-xl bg-card p-6 shadow-soft transition-all duration-300 hover:shadow-medium"
     >
-      {/* Icon Container */}
-      <div className="mb-4 inline-flex rounded-xl bg-accent/10 p-3 transition-colors group-hover:bg-accent">
-        <Icon className="h-6 w-6 text-accent transition-colors group-hover:text-accent-foreground" />
-      </div>
-
       {/* Content */}
       <h3 className="font-display text-lg font-semibold text-card-foreground mb-2">
         {title}

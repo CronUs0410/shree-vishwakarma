@@ -46,17 +46,9 @@ export const productSchema = z.object({
     .trim()
     .min(3, "Product name must be at least 3 characters")
     .max(200, "Product name must be less than 200 characters"),
-  category: z
+  categoryId: z
     .string()
     .min(1, "Please select a category"),
-  sku: z
-    .string()
-    .trim()
-    .min(2, "SKU must be at least 2 characters")
-    .max(50, "SKU must be less than 50 characters")
-    .regex(/^[a-zA-Z0-9-_]+$/, "SKU can only contain letters, numbers, hyphens, and underscores")
-    .optional()
-    .or(z.literal("")),
   price: z
     .number({ invalid_type_error: "Price must be a number" })
     .positive("Price must be greater than 0")
@@ -71,7 +63,12 @@ export const productSchema = z.object({
     .max(2000, "Description must be less than 2000 characters")
     .optional()
     .or(z.literal("")),
-  inStock: z.boolean().default(true),
+  stock: z
+    .number({ invalid_type_error: "Stock must be a number" })
+    .int("Stock must be a whole number")
+    .min(0, "Stock cannot be negative")
+    .max(1000000, "Stock is too high"),
+  isActive: z.boolean().default(true),
 }).refine((data) => data.price <= data.mrp, {
   message: "Price cannot be greater than MRP",
   path: ["price"],
@@ -107,6 +104,61 @@ export const serviceSchema = z.object({
 });
 
 export type ServiceFormData = z.infer<typeof serviceSchema>;
+
+// Service Request Form Schema
+export const serviceRequestSchema = z.object({
+  vehicleType: z.enum(["Truck", "Bus", "Other"], {
+    required_error: "Please select a vehicle type",
+  }),
+  serviceId: z
+    .string()
+    .min(1, "Please select a service"),
+  description: z
+    .string()
+    .trim()
+    .max(500, "Description must be less than 500 characters")
+    .optional()
+    .or(z.literal("")),
+  preferredDate: z
+    .date({
+      required_error: "Please select a preferred date",
+      invalid_type_error: "Please select a valid date",
+    })
+    .refine((date) => {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      return date >= today;
+    }, "Preferred date must be today or later"),
+  phone: z
+    .string()
+    .trim()
+    .regex(phoneRegex, "Please enter a valid Indian phone number"),
+});
+
+export type ServiceRequestFormData = z.infer<typeof serviceRequestSchema>;
+
+// Contact Form Schema (no login required)
+export const contactFormSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(2, "Name must be at least 2 characters")
+    .max(100, "Name must be less than 100 characters"),
+  phone: z
+    .string()
+    .trim()
+    .regex(phoneRegex, "Please enter a valid Indian phone number"),
+  vehicleType: z.enum(["Truck", "Trailer", "Other"], {
+    required_error: "Please select a vehicle type",
+  }),
+  message: z
+    .string()
+    .trim()
+    .min(10, "Message must be at least 10 characters")
+    .max(500, "Message must be less than 500 characters"),
+});
+
+export type ContactFormData = z.infer<typeof contactFormSchema>;
 
 // Search Query Schema - for sanitizing search inputs
 export const searchSchema = z.object({

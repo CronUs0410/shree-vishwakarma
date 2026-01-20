@@ -9,6 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
+import { doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase";
+import type { FirebaseError } from "firebase/app";
 
 const signupSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
@@ -52,10 +56,31 @@ const Signup = () => {
 
   const onSubmit = async (data: SignupFormData) => {
     setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    setIsLoading(false);
-    toast.success("Account created successfully!");
-    navigate("/login");
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, data.email, data.password);
+      await updateProfile(cred.user, { displayName: data.name });
+
+      await setDoc(
+        doc(db, "users", cred.user.uid),
+        {
+          uid: cred.user.uid,
+          email: cred.user.email,
+          role: "user",
+          createdAt: serverTimestamp(),
+        },
+        { merge: false },
+      );
+
+      toast.success("Account created successfully!");
+      navigate("/", { replace: true });
+    } catch (err) {
+      const e = err as FirebaseError;
+      toast.error(e?.code ? `Signup failed: ${e.code}` : "Signup failed. Please try again.");
+      // Helpful for debugging in devtools
+      console.error("Signup error:", e);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const containerVariants: Variants = {
